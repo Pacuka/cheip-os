@@ -13,7 +13,9 @@
 //! A camera with its own ISP that libcamera has no pipeline for (the
 //! Galaxy S4's m10mo gives finished NV21 frames on a plain capture node) is
 //! read with v4l2src instead: the device names that node in its shell.env
-//! with CHEIP_CAMERA_DEV, for its rear camera.
+//! with CHEIP_CAMERA_DEV, for its rear camera (and CHEIP_CAMERA_ROTATE,
+//! degrees clockwise, when its frames do not come the way the device tree
+//! rotation says).
 
 use std::path::{Path, PathBuf};
 
@@ -75,6 +77,12 @@ pub fn list() -> Vec<CamInfo> {
     if let Some(dev) = std::env::var("CHEIP_CAMERA_DEV").ok().filter(|d| !d.is_empty() && Path::new(d).exists()) {
         if let Some(c) = out.iter_mut().find(|c| !c.front) {
             c.dev = Some(dev);
+            // the module's ISP may already turn the frames: then the device
+            // tree rotation (calibrated for libcamera) is off, and the device
+            // gives the right one, degrees clockwise
+            if let Some(r) = std::env::var("CHEIP_CAMERA_ROTATE").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
+                c.rotation = r % 360 / 90 * 90;
+            }
         }
     }
     out
